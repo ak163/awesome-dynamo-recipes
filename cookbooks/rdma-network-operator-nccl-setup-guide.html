@@ -1,0 +1,1063 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RDMA Network Operator and NCCL Validation Guide</title>
+  <style>
+    :root {
+      --bg: #f7f8fb;
+      --paper: #ffffff;
+      --ink: #18202a;
+      --muted: #5c6675;
+      --line: #d9e0ea;
+      --nav: #12232d;
+      --accent: #087c89;
+      --accent-soft: #e8f6f7;
+      --green: #207448;
+      --green-soft: #eaf7ef;
+      --amber: #a45f00;
+      --amber-soft: #fff5e5;
+      --red: #b2382e;
+      --red-soft: #fff0ee;
+      --code-bg: #101722;
+      --code-ink: #e8edf4;
+      --shadow: 0 14px 32px rgba(18, 35, 45, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--bg);
+      font: 15px/1.58 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    header {
+      background: var(--nav);
+      color: #ffffff;
+      border-bottom: 4px solid var(--accent);
+    }
+
+    .hero {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 34px 24px 28px;
+    }
+
+    .eyebrow {
+      color: #9bd9dc;
+      font-size: 12px;
+      font-weight: 750;
+      letter-spacing: 0;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4 {
+      letter-spacing: 0;
+      line-height: 1.25;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 32px;
+    }
+
+    header p {
+      max-width: 980px;
+      margin: 12px 0 0;
+      color: #dce8ec;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 270px minmax(0, 1fr);
+      gap: 24px;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    aside {
+      align-self: start;
+      position: sticky;
+      top: 16px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      box-shadow: var(--shadow);
+      padding: 14px;
+    }
+
+    aside h2 {
+      margin: 0 0 10px;
+      font-size: 14px;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    aside nav {
+      display: grid;
+      gap: 4px;
+    }
+
+    aside a {
+      display: block;
+      border-radius: 6px;
+      padding: 7px 8px;
+      color: var(--ink);
+      font-weight: 650;
+    }
+
+    aside a:hover {
+      background: var(--accent-soft);
+      text-decoration: none;
+    }
+
+    main {
+      display: grid;
+      gap: 18px;
+    }
+
+    section {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      padding: 22px;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 24px;
+    }
+
+    h3 {
+      margin: 24px 0 8px;
+      font-size: 18px;
+    }
+
+    h4 {
+      margin: 18px 0 8px;
+      font-size: 15px;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    p {
+      margin: 8px 0;
+    }
+
+    ul,
+    ol {
+      padding-left: 22px;
+      margin: 8px 0 14px;
+    }
+
+    li {
+      margin: 5px 0;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 13px;
+    }
+
+    pre {
+      margin: 10px 0 16px;
+      padding: 14px;
+      overflow: auto;
+      color: var(--code-ink);
+      background: var(--code-bg);
+      border: 1px solid #263241;
+      border-radius: 8px;
+    }
+
+    pre code {
+      color: inherit;
+      font-size: 13px;
+      white-space: pre;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0 18px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    th,
+    td {
+      text-align: left;
+      vertical-align: top;
+      border-bottom: 1px solid var(--line);
+      padding: 10px 12px;
+    }
+
+    th {
+      background: #edf1f6;
+      color: #354150;
+      font-size: 13px;
+    }
+
+    tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .summary-item {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fbfcfe;
+      padding: 12px;
+    }
+
+    .summary-item strong {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 5px;
+      text-transform: uppercase;
+    }
+
+    .summary-item span {
+      display: block;
+      font-size: 19px;
+      font-weight: 750;
+    }
+
+    .callout {
+      border-left: 4px solid var(--accent);
+      border-radius: 6px;
+      background: var(--accent-soft);
+      padding: 12px 14px;
+      margin: 14px 0;
+    }
+
+    .callout.good {
+      border-left-color: var(--green);
+      background: var(--green-soft);
+    }
+
+    .callout.warn {
+      border-left-color: var(--amber);
+      background: var(--amber-soft);
+    }
+
+    .callout.bad {
+      border-left-color: var(--red);
+      background: var(--red-soft);
+    }
+
+    .badge {
+      display: inline-block;
+      border: 1px solid #c6e2e5;
+      border-radius: 999px;
+      padding: 2px 9px;
+      color: var(--accent);
+      background: var(--accent-soft);
+      font-size: 12px;
+      font-weight: 750;
+      white-space: nowrap;
+    }
+
+    .badge.good {
+      color: var(--green);
+      background: var(--green-soft);
+      border-color: #b9dcc9;
+    }
+
+    .badge.warn {
+      color: var(--amber);
+      background: var(--amber-soft);
+      border-color: #f0d19a;
+    }
+
+    .badge.bad {
+      color: var(--red);
+      background: var(--red-soft);
+      border-color: #f3c1ba;
+    }
+
+    .footer {
+      color: var(--muted);
+      font-size: 13px;
+      padding: 0 0 18px;
+    }
+
+    @media (max-width: 980px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      aside {
+        position: static;
+      }
+
+      .summary {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    @media (max-width: 620px) {
+      .hero,
+      .layout {
+        padding: 18px;
+      }
+
+      h1 {
+        font-size: 26px;
+      }
+
+      section {
+        padding: 16px;
+      }
+
+      .summary {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media print {
+      body {
+        background: #ffffff;
+      }
+
+      header {
+        color: #000000;
+        background: #ffffff;
+        border-bottom: 2px solid #000000;
+      }
+
+      header p,
+      .eyebrow {
+        color: #000000;
+      }
+
+      .layout {
+        display: block;
+        padding: 0;
+      }
+
+      aside {
+        display: none;
+      }
+
+      section {
+        border: 0;
+        box-shadow: none;
+        break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="hero">
+      <div class="eyebrow">Kubernetes GPU and RDMA setup</div>
+      <h1>RDMA Network Operator and NCCL Validation Guide</h1>
+      <p>
+        Clean setup documentation for installing NVIDIA Network Operator, defining a stable
+        <code>NicClusterPolicy</code>, exposing RDMA devices to GPU workloads, and validating the path with
+        RDMA verbs and NCCL jobs.
+      </p>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside aria-label="Document navigation">
+      <h2>Contents</h2>
+      <nav>
+        <a href="#overview">Overview</a>
+        <a href="#customize">Values To Customize</a>
+        <a href="#prerequisites">Prerequisites</a>
+        <a href="#install">Install Network Operator</a>
+        <a href="#interfaces">Identify RDMA Interfaces</a>
+        <a href="#policy">NicClusterPolicy</a>
+        <a href="#workloads">Workload Patterns</a>
+        <a href="#rdma-validation">RDMA Validation</a>
+        <a href="#nccl-validation">NCCL Job Validation</a>
+        <a href="#checklist">Final Checklist</a>
+      </nav>
+    </aside>
+
+    <main>
+      <section id="overview">
+        <h2>Overview</h2>
+        <p>
+          The target state is a Kubernetes cluster where GPU Operator continues to own GPU lifecycle and the
+          Network Operator provides RDMA device exposure and optional secondary networking components. Workloads
+          request both <code>nvidia.com/gpu</code> and the shared RDMA resource, then validate the actual
+          multi-node data path with NCCL.
+        </p>
+
+        <div class="summary" aria-label="Recommended operating model">
+          <div class="summary-item">
+            <strong>RDMA resource</strong>
+            <span>One shared resource</span>
+          </div>
+          <div class="summary-item">
+            <strong>Operator</strong>
+            <span>NVIDIA Network</span>
+          </div>
+          <div class="summary-item">
+            <strong>Cluster Policy</strong>
+            <span>NIC Cluster Policy</span>
+          </div>
+          <div class="summary-item">
+            <strong>Secondary Network</strong>
+            <span>Multus - Only for IPoIB</span>
+          </div>
+        </div>
+
+        <div class="callout good">
+          <strong>Recommended model:</strong> use one shared RDMA resource for RDMA capability, then use
+          <code>nodeSelector</code> or node affinity to select the target GPU or server pool.
+        </div>
+      </section>
+
+      <section id="customize">
+        <h2>Values To Customize</h2>
+        <p>
+          Replace these values before applying manifests or running validation commands. The examples below use
+          placeholders so the guide does not assume a specific namespace, image tag, GPU count, fabric layout, or
+          benchmark size.
+        </p>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Placeholder</th>
+              <th>Meaning</th>
+              <th>Format / guidance</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>&lt;network-operator-namespace&gt;</code></td>
+              <td>Namespace where Network Operator is installed.</td>
+              <td><code>&lt;namespace-name&gt;</code></td>
+            </tr>
+            <tr>
+              <td><code>&lt;network-operator-chart-version&gt;</code></td>
+              <td>Helm chart version approved for the cluster.</td>
+              <td><code>v&lt;major&gt;.&lt;minor&gt;.&lt;patch&gt;</code></td>
+            </tr>
+            <tr>
+              <td><code>&lt;network-operator-image-version&gt;</code></td>
+              <td>Network Operator component image version used in <code>NicClusterPolicy</code>.</td>
+              <td><code>network-operator-v&lt;major&gt;.&lt;minor&gt;.&lt;patch&gt;</code></td>
+            </tr>
+            <tr>
+              <td><code>&lt;rdma-resource-name&gt;</code></td>
+              <td>Shared RDMA resource name advertised by the RDMA shared device plugin.</td>
+              <td><code>&lt;shared-rdma-resource-name&gt;</code></td>
+            </tr>
+            <tr>
+              <td><code>&lt;host-ifname-N&gt;</code></td>
+              <td>Host Linux interface names selected by <code>NicClusterPolicy</code>.</td>
+              <td><code>&lt;host-interface-name&gt;</code></td>
+            </tr>
+            <tr>
+              <td><code>&lt;workload-namespace&gt;</code></td>
+              <td>Namespace for validation and training workloads.</td>
+              <td><code>&lt;namespace-name&gt;</code></td>
+            </tr>
+            <tr>
+              <td><code>&lt;validation-app-name&gt;</code></td>
+              <td>Label and Deployment name used for manual validation pods.</td>
+              <td><code>&lt;kubernetes-label-value&gt;</code></td>
+            </tr>
+            <tr>
+              <td><code>&lt;pytorch-nccl-image&gt;</code></td>
+              <td>Container image with Python, PyTorch, CUDA, NCCL, and optional RDMA tools.</td>
+              <td><code>&lt;registry&gt;/&lt;image&gt;:&lt;tag&gt;</code></td>
+            </tr>
+            <tr>
+              <td><code>&lt;gpu-count-per-pod&gt;</code></td>
+              <td>Number of GPUs requested by each worker pod.</td>
+              <td><code>&lt;integer&gt;</code></td>
+            </tr>
+            <tr>
+              <td><code>&lt;test-hca&gt;</code></td>
+              <td>Single HCA used by the first <code>ib_write_bw</code> test.</td>
+              <td><code>mlx5_&lt;index&gt;</code></td>
+            </tr>
+            <tr>
+              <td><code>&lt;ib-write-bw-iterations&gt;</code></td>
+              <td>Iteration count for RDMA verbs tests.</td>
+              <td><code>&lt;integer&gt;</code></td>
+            </tr>
+            <tr>
+              <td><code>&lt;comma-separated-hca-list&gt;</code></td>
+              <td>HCAs passed to <code>NCCL_IB_HCA</code>.</td>
+              <td><code>mlx5_&lt;index&gt;,mlx5_&lt;index&gt;</code></td>
+            </tr>
+            <tr>
+              <td><code>&lt;bootstrap-interface-inside-pod&gt;</code></td>
+              <td>Pod network interface used for NCCL rendezvous/bootstrap traffic.</td>
+              <td><code>&lt;pod-interface-name&gt;</code></td>
+            </tr>
+            <tr>
+              <td><code>&lt;secondary-network-ref&gt;</code></td>
+              <td>Optional Multus network reference when a secondary network is required.</td>
+              <td><code>&lt;namespace&gt;/&lt;network-attachment-name&gt;</code></td>
+            </tr>
+            <tr>
+              <td><code>&lt;nccl-test-max-bytes&gt;</code></td>
+              <td>Largest tensor size used by the benchmark.</td>
+              <td><code>&lt;bytes&gt;</code>; choose a value that fits GPU memory</td>
+            </tr>
+            <tr>
+              <td><code>&lt;nccl-test-min-bytes&gt;</code></td>
+              <td>Smallest tensor size used by the benchmark.</td>
+              <td><code>&lt;bytes&gt;</code></td>
+            </tr>
+            <tr>
+              <td><code>&lt;lws-nccl-manifest&gt;</code></td>
+              <td>LeaderWorkerSet manifest for the standard NCCL benchmark.</td>
+              <td><code>&lt;manifest-file&gt;.yaml</code></td>
+            </tr>
+            <tr>
+              <td><code>&lt;lws-app-label&gt;</code></td>
+              <td>Application label used by the standard LeaderWorkerSet benchmark pods.</td>
+              <td><code>&lt;kubernetes-label-value&gt;</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="prerequisites">
+        <h2>Prerequisites</h2>
+        <ul>
+          <li>A working Kubernetes cluster with GPU nodes and healthy kubelet/container runtime services.</li>
+          <li>GPU Operator already installed and managing NVIDIA GPU device plugin behavior.</li>
+          <li>Helm and kubectl access with cluster-admin level permissions for operator installation and CRDs.</li>
+          <li>RDMA-capable Mellanox/NVIDIA NICs visible on each target node as <code>mlx5_*</code> HCAs.</li>
+          <li>A workload image with PyTorch/NCCL for the NCCL validation job.</li>
+          <li>Optional: <code>ib_write_bw</code> and <code>ibv_devices</code> in the validation image for the RDMA check.</li>
+        </ul>
+
+        <div class="callout">
+          <strong>RDMA tooling note:</strong> some workload containers do not include <code>ibdev2netdev</code>.
+          Use a host debug container or an RDMA tools image that includes it only when you need HCA-to-netdev
+          mapping. The main pod validation below does not require that command.
+        </div>
+
+        <div class="callout warn">
+          <strong>Version note:</strong> use the GPU Operator and Network Operator versions approved for the target
+          cluster. Do not copy version numbers from another environment without checking compatibility.
+        </div>
+      </section>
+
+      <section id="install">
+        <h2>Install Network Operator</h2>
+        <p>
+          Install Network Operator from the NVIDIA Helm repository. Keep GPU Operator installed. Network Operator
+          should not replace GPU scheduling or GPU device injection.
+        </p>
+
+        <pre><code>helm repo add nvidia https://helm.ngc.nvidia.com/nvidia
+helm repo update
+
+helm install network-operator nvidia/network-operator \
+  -n &lt;network-operator-namespace&gt; \
+  --create-namespace \
+  --version &lt;network-operator-chart-version&gt; \
+  --set nfd.enabled=true \
+  --set nfd.deployNodeFeatureRules=true \
+  --set sriovNetworkOperator.enabled=false \
+  --wait</code></pre>
+
+        <p>Confirm that the operator and related pods are running:</p>
+
+        <pre><code>kubectl get pods -n &lt;network-operator-namespace&gt; -o wide
+kubectl get crds | grep -Ei 'mellanox|rdma|ipoib|macvlan|network-attachment'</code></pre>
+
+        <div class="callout">
+          <strong>Driver ownership:</strong> decide whether OFED/DOCA driver management is owned by Network
+          Operator, the base OS image, or another platform layer. Avoid two systems trying to manage the same NIC
+          driver stack.
+        </div>
+      </section>
+
+      <section id="interfaces">
+        <h2>Identify RDMA Interfaces</h2>
+        <p>
+          <code>NicClusterPolicy</code> selectors use host Linux interface names such as <code>ibp...</code>,
+          <code>ens...</code>, or <code>enp...</code>. They do not use the <code>mlx5_*</code> HCA name directly.
+          Map each <code>mlx5_*</code> device to its host netdev before writing the policy.
+        </p>
+
+        <h3>Local node mapping</h3>
+        <pre><code>for hca in /sys/class/infiniband/mlx5_*; do
+  hca_name=$(basename "$hca")
+  for netdev in "$hca"/device/net/*; do
+    [ -e "$netdev" ] || continue
+    echo "$hca_name -&gt; $(basename "$netdev")"
+  done
+done</code></pre>
+
+        <h3>Collect mapping from all nodes</h3>
+        <pre><code>for node in $(kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}'); do
+  echo "===== $node ====="
+  kubectl debug node/$node \
+    --image=ubuntu:22.04 \
+    --profile=sysadmin \
+    --quiet -- bash -lc '
+      for hca in /host/sys/class/infiniband/*; do
+        [ -e "$hca" ] || continue
+        hca_name=$(basename "$hca")
+        for netdev in "$hca"/device/net/*; do
+          [ -e "$netdev" ] || continue
+          ifname=$(basename "$netdev")
+          state=$(cat /host/sys/class/net/$ifname/operstate 2&gt;/dev/null || echo unknown)
+          pci=$(basename "$(readlink -f "$hca/device")")
+          echo "$hca_name -&gt; $ifname  pci=$pci  state=$state"
+        done
+      done
+    '
+done</code></pre>
+
+        <div class="callout warn">
+          <strong>Policy input rule:</strong> use the host interface names from this mapping in
+          <code>selectors.ifNames</code>. Use <code>mlx5_*</code> names later for runtime controls such as
+          <code>NCCL_IB_HCA</code> and <code>ib_write_bw -d</code>.
+        </div>
+      </section>
+
+      <section id="policy">
+        <h2>NicClusterPolicy</h2>
+        <p>
+          Avoid creating hardware-specific RDMA resources unless the NIC selection criteria are truly unique per
+          hardware class. A common failure mode is using overlapping interface names for multiple resources, which
+          causes those resources to be advertised on the wrong nodes.
+        </p>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Approach</th>
+              <th>Decision</th>
+              <th>Reason</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Separate resources by overlapping <code>ifNames</code></td>
+              <td><span class="badge bad">Do not use</span></td>
+              <td>Overlapping host interface names can advertise multiple resources on the same node type.</td>
+            </tr>
+            <tr>
+              <td>Separate resources by NIC PCI device ID</td>
+              <td><span class="badge warn">Only if needed</span></td>
+              <td>Works only when the NIC PCI device IDs actually differ across the desired node classes.</td>
+            </tr>
+            <tr>
+              <td>One RDMA resource plus Kubernetes node labels</td>
+              <td><span class="badge good">Recommended</span></td>
+              <td>Models RDMA capability separately from GPU/server placement.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>Unified RDMA shared device plugin config</h3>
+        <p>
+          Replace the placeholders with the host interface names collected from your nodes. If names overlap across
+          node types, include the shared names once and use scheduling labels for placement.
+        </p>
+
+        <pre><code>apiVersion: mellanox.com/v1alpha1
+kind: NicClusterPolicy
+metadata:
+  name: nic-cluster-policy
+spec:
+  rdmaSharedDevicePlugin:
+    image: k8s-rdma-shared-dev-plugin
+    repository: nvcr.io/nvidia/mellanox
+    version: &lt;network-operator-image-version&gt;
+    config: |
+      {
+        "configList": [
+          {
+            "resourceName": "&lt;rdma-resource-name&gt;",
+            "rdmaHcaMax": 63,
+            "selectors": {
+              "ifNames": [
+                "&lt;host-ifname-1&gt;",
+                "&lt;host-ifname-2&gt;",
+                "&lt;host-ifname-N&gt;"
+              ]
+            }
+          }
+        ]
+      }
+
+  nvIpam:
+    image: nvidia-k8s-ipam
+    repository: nvcr.io/nvidia/mellanox
+    version: &lt;network-operator-image-version&gt;
+    imagePullSecrets: []
+    enableWebhook: false
+
+  secondaryNetwork:
+    cniPlugins:
+      image: plugins
+      repository: nvcr.io/nvidia/mellanox
+      version: &lt;network-operator-image-version&gt;
+    multus:
+      image: multus-cni
+      repository: nvcr.io/nvidia/mellanox
+      version: &lt;network-operator-image-version&gt;</code></pre>
+
+        <p>Apply and inspect the policy:</p>
+        <pre><code>kubectl apply -f nic-cluster-policy.yaml
+kubectl get nicclusterpolicy
+kubectl describe nicclusterpolicy nic-cluster-policy</code></pre>
+
+        <h3>Validate node capacity</h3>
+        <pre><code>kubectl describe node &lt;node&gt; | grep -A20 -i rdma</code></pre>
+
+        <p>Expected final state:</p>
+        <pre><code>Capacity:
+  rdma/&lt;rdma-resource-name&gt;: &lt;non-zero&gt;
+
+Allocatable:
+  rdma/&lt;rdma-resource-name&gt;: &lt;non-zero&gt;</code></pre>
+      </section>
+
+      <section id="workloads">
+        <h2>Workload Patterns</h2>
+        <p>
+          Multi-node GPU jobs should request both GPU and RDMA resources. Add a Multus network annotation only
+          when the application needs an IP on a secondary IPoIB, Macvlan, or RoCE network and the matching
+          <code>NetworkAttachmentDefinition</code> already exists.
+        </p>
+
+        <h3>Native IB RDMA pod template without Multus</h3>
+        <p>
+          Use this shape when the application uses <code>mlx5</code> devices directly and can bootstrap over the
+          primary Kubernetes pod network.
+        </p>
+
+        <pre><code>spec:
+  containers:
+  - name: worker
+    image: &lt;pytorch-nccl-image&gt;
+    securityContext:
+      capabilities:
+        add: ["IPC_LOCK"]
+    resources:
+      requests:
+        nvidia.com/gpu: &lt;gpu-count-per-pod&gt;
+        rdma/&lt;rdma-resource-name&gt;: 1
+      limits:
+        nvidia.com/gpu: &lt;gpu-count-per-pod&gt;
+        rdma/&lt;rdma-resource-name&gt;: 1</code></pre>
+
+        <h3>Template with a secondary network</h3>
+        <div class="callout warn">
+          <strong>Annotation rule:</strong> a Multus network annotation is valid only when the referenced
+          <code>NetworkAttachmentDefinition</code> exists in the workload namespace, or when the annotation
+          references the correct namespace explicitly.
+        </div>
+
+        <pre><code>metadata:
+  annotations:
+    k8s.v1.cni.cncf.io/networks: &lt;secondary-network-ref&gt;
+spec:
+  containers:
+  - name: worker
+    image: &lt;pytorch-nccl-image&gt;
+    securityContext:
+      capabilities:
+        add: ["IPC_LOCK"]
+    resources:
+      requests:
+        nvidia.com/gpu: &lt;gpu-count-per-pod&gt;
+        rdma/&lt;rdma-resource-name&gt;: 1
+      limits:
+        nvidia.com/gpu: &lt;gpu-count-per-pod&gt;
+        rdma/&lt;rdma-resource-name&gt;: 1</code></pre>
+
+        <p>Check available network attachments before adding the annotation:</p>
+        <pre><code>kubectl get network-attachment-definitions -A
+kubectl get ipoibnetworks.mellanox.com -A
+kubectl get macvlannetworks.mellanox.com -A</code></pre>
+
+        <h3>Two-pod Deployment for manual validation</h3>
+        <p>
+          A Deployment is useful for manual validation because it keeps two long-running pods available for
+          <code>kubectl exec</code> tests. It is not a replacement for a real gang-scheduled training launcher.
+        </p>
+
+        <pre><code>apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: &lt;validation-app-name&gt;
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: &lt;validation-app-name&gt;
+  template:
+    metadata:
+      labels:
+        app: &lt;validation-app-name&gt;
+    spec:
+      containers:
+      - name: worker
+        image: &lt;pytorch-nccl-image&gt;
+        command: ["/bin/bash", "-lc"]
+        args:
+        - "while true; do sleep 30; done"
+        securityContext:
+          capabilities:
+            add: ["IPC_LOCK"]
+        resources:
+          requests:
+            nvidia.com/gpu: &lt;gpu-count-per-pod&gt;
+            rdma/&lt;rdma-resource-name&gt;: 1
+          limits:
+            nvidia.com/gpu: &lt;gpu-count-per-pod&gt;
+            rdma/&lt;rdma-resource-name&gt;: 1</code></pre>
+
+        <div class="callout">
+          <strong>Production job rule:</strong> use MPIJob, PyTorchJob, LeaderWorkerSet, Volcano, Kueue, Slurm
+          integration, or another job framework when all ranks must start together.
+        </div>
+      </section>
+
+      <section id="rdma-validation">
+        <h2>RDMA Validation</h2>
+        <p>
+          Validate RDMA exposure before testing NCCL. Plain verbs testing confirms that Kubernetes exposed
+          <code>/dev/infiniband</code>, the selected <code>mlx5</code> device is usable, and the two pods can
+          establish an RDMA connection.
+        </p>
+
+        <h3>Select test pods</h3>
+        <pre><code>NS=&lt;workload-namespace&gt;
+APP=&lt;validation-app-name&gt;
+TEST_HCA=&lt;test-hca&gt;
+IB_WRITE_BW_ITERS=&lt;ib-write-bw-iterations&gt;
+
+kubectl get pods -n "$NS" -l app="$APP" -o wide
+
+POD1=$(kubectl get pods -n "$NS" -l app="$APP" -o jsonpath='{.items[0].metadata.name}')
+POD2=$(kubectl get pods -n "$NS" -l app="$APP" -o jsonpath='{.items[1].metadata.name}')
+POD1_IP=$(kubectl get pod -n "$NS" "$POD1" -o jsonpath='{.status.podIP}')
+
+echo "Server pod: $POD1 $POD1_IP"
+echo "Client pod: $POD2"</code></pre>
+
+        <p>Confirm the pods are on different nodes:</p>
+        <pre><code>kubectl get pods -n "$NS" -l app="$APP" \
+  -o custom-columns=NAME:.metadata.name,NODE:.spec.nodeName,IP:.status.podIP</code></pre>
+
+        <h3>Preflight from inside each pod</h3>
+        <pre><code>for POD in "$POD1" "$POD2"; do
+  echo "===== $POD ====="
+  kubectl exec -n "$NS" "$POD" -- bash -lc '
+  hostname
+  nvidia-smi -L
+  ls -l /dev/infiniband
+  ibv_devices
+  ib_write_bw --help | head -40
+  '
+done</code></pre>
+
+        <h3>Run an RDMA bandwidth test</h3>
+        <p>
+          Run the server in one terminal and the client in another. Use <code>--force-link=IB</code> for native
+          InfiniBand. Remove it for Ethernet/RoCE ports.
+        </p>
+
+        <pre><code># Terminal 1: server
+kubectl exec -it -n "$NS" "$POD1" -- \
+  ib_write_bw -d "$TEST_HCA" -i 1 --force-link=IB -a -F --report_gbits -q 1</code></pre>
+
+        <pre><code># Terminal 2: client
+kubectl exec -it -n "$NS" "$POD2" -- \
+  ib_write_bw "$POD1_IP" -n "$IB_WRITE_BW_ITERS" -d "$TEST_HCA" -i 1 --force-link=IB -a -F --report_gbits -q 1</code></pre>
+
+        <div class="callout">
+          <strong>Scope:</strong> this single test validates RDMA device exposure and basic two-pod connectivity
+          on one selected HCA. Repeat it for other HCAs only when validating cabling, fabric health, or per-port
+          failures.
+        </div>
+
+        <h3>RDMA failure triage</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Symptom</th>
+              <th>Likely area</th>
+              <th>Next check</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>/dev/infiniband</code> missing</td>
+              <td>RDMA resource injection</td>
+              <td>Confirm the pod requests <code>rdma/&lt;rdma-resource-name&gt;</code> and the node has non-zero allocatable capacity.</td>
+            </tr>
+            <tr>
+              <td><code>ibv_devices</code> is empty</td>
+              <td>Device plugin or driver</td>
+              <td>Check Network Operator RDMA plugin pods, OFED/DOCA driver pods, and host HCA-to-netdev mapping from a debug container if needed.</td>
+            </tr>
+            <tr>
+              <td>Client cannot connect to server</td>
+              <td>Bootstrap TCP path</td>
+              <td>Verify <code>$POD1_IP</code>, pod-to-pod connectivity, NetworkPolicy, and the RDMA test control port.</td>
+            </tr>
+            <tr>
+              <td>QP transition, LID, or GID errors</td>
+              <td>IB/RoCE addressing</td>
+              <td>For native IB, verify LID and port state. For RoCE, use the correct <code>-x &lt;gid-index&gt;</code> or secondary network.</td>
+            </tr>
+            <tr>
+              <td>CUDA flags rejected by <code>ib_write_bw</code></td>
+              <td>perftest image capability</td>
+              <td>Use host-memory RDMA validation or switch to a CUDA-enabled perftest image.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="callout">
+          <strong>Native IB note:</strong> the normal Kubernetes pod IP can be used for the initial control
+          connection. The RDMA operation itself uses the HCA selected by <code>-d "$TEST_HCA"</code>. For RoCE, the
+          RDMA netdev, GID, and IP setup matter more directly.
+        </div>
+      </section>
+
+      <section id="nccl-validation">
+        <h2>NCCL Job Validation</h2>
+        <p>
+          After plain RDMA works, validate the actual GPU communication path with NCCL. Use pod networking for
+          bootstrap and force NCCL to use the IB HCAs for data movement.
+        </p>
+
+        <h3>NCCL runtime environment</h3>
+        <pre><code>export NCCL_DEBUG=INFO
+export NCCL_IB_DISABLE=0
+export NCCL_SOCKET_IFNAME=&lt;bootstrap-interface-inside-pod&gt;
+export NCCL_IB_HCA=&lt;comma-separated-hca-list&gt;</code></pre>
+
+        <div class="callout warn">
+          <strong>Log interpretation:</strong> <code>NCCL_SOCKET_IFNAME</code>, <code>MASTER_ADDR</code>,
+          or <code>tcp://</code> rendezvous settings are bootstrap/control-plane choices. They do not prove NCCL
+          is using sockets for GPU payload traffic. For the data path, inspect the NCCL log lines that show
+          <code>Using network IB</code> and channel paths such as <code>via NET/IB/.../GDRDMA</code>.
+        </div>
+
+        <h3>LeaderWorkerSet NCCL validation</h3>
+        <p>
+          Use one job-style validation path instead of running separate manual NCCL commands in each pod.
+          If LeaderWorkerSet is installed, use one group with size 2: one leader pod and one worker pod. If the
+          cluster uses MPIJob, PyTorchJob, Slurm, Volcano, or Kueue instead, apply the same environment variables
+          and checks through that launcher.
+        </p>
+
+        <ul>
+          <li><code>LWS_GROUP_SIZE</code> becomes <code>--nnodes</code>.</li>
+          <li><code>LWS_WORKER_INDEX</code> becomes <code>--node_rank</code>.</li>
+          <li><code>LWS_LEADER_ADDRESS</code> becomes <code>--master_addr</code>.</li>
+        </ul>
+
+        <pre><code># Current workload namespace.
+NS=&lt;workload-namespace&gt;
+LWS_APP=&lt;lws-app-label&gt;
+
+kubectl get namespace "$NS" || kubectl create namespace "$NS"
+
+# Apply or update the LWS NCCL benchmark manifest.
+kubectl apply -f &lt;lws-nccl-manifest&gt;
+
+# Recreate pods so they pick up ConfigMap or script changes.
+kubectl delete pod -n "$NS" -l app="$LWS_APP"
+
+kubectl get leaderworkerset -n "$NS"
+kubectl get pods -n "$NS" -l app="$LWS_APP" -o wide</code></pre>
+
+        <p>Inspect logs:</p>
+        <pre><code>kubectl logs -n "$NS" -l app="$LWS_APP" --all-containers=true --tail=-1</code></pre>
+
+        <p>Filter for benchmark lines:</p>
+        <pre><code>kubectl logs -n "$NS" -l app="$LWS_APP" --all-containers=true --tail=-1 | \
+  grep -E 'NCCL all_reduce correctness|bytes|float32|NCCL benchmark completed'</code></pre>
+
+        <p>Expected output shape:</p>
+        <pre><code>NCCL all_reduce correctness passed=True world_size=&lt;total-rank-count&gt; host=&lt;pod-name&gt;
+# nThread 1 nGpus 1 minBytes &lt;nccl-test-min-bytes&gt; maxBytes &lt;nccl-test-max-bytes&gt; step 2 warmup &lt;warmup-iters&gt; iters &lt;benchmark-iters&gt;
+#        bytes        count         type      time_us    algbw_GBs    busbw_GBs
+&lt;message-bytes&gt;  &lt;element-count&gt;  float32  &lt;time-us&gt;  &lt;algorithm-bandwidth-GBs&gt;  &lt;bus-bandwidth-GBs&gt;
+...
+NCCL benchmark completed</code></pre>
+
+        <h3>Record the successful result</h3>
+        <p>
+          Capture the largest successful message size, algorithm bandwidth, bus bandwidth, rank count, image tag,
+          and node pool. Those values are environment-specific and should be recorded from the target cluster run.
+        </p>
+
+        <pre><code>Largest passing message size: &lt;message-size-bytes&gt;
+World size: &lt;total-rank-count&gt;
+Algorithm bandwidth: &lt;algorithm-bandwidth-GBs&gt; GB/s
+Bus bandwidth: &lt;bus-bandwidth-GBs&gt; GB/s
+Workload image: &lt;pytorch-nccl-image&gt;
+Node pool or selector: &lt;node-pool-or-selector&gt;</code></pre>
+
+        <div class="callout warn">
+          <strong>Benchmark size:</strong> <code>NCCL_TEST_MAX_BYTES=&lt;nccl-test-max-bytes&gt;</code> allocates a
+          tensor of that size per rank for the largest row. Reduce <code>NCCL_TEST_MAX_BYTES</code> or
+          <code>NCCL_TEST_ITERS</code> if the pod hits CUDA OOM.
+        </div>
+
+      </section>
+
+      <section id="checklist">
+        <h2>Final Checklist</h2>
+        <ol>
+          <li>GPU Operator pods are healthy.</li>
+          <li>Network Operator pods are healthy.</li>
+          <li><code>NicClusterPolicy</code> advertises <code>&lt;rdma-resource-name&gt;</code> with non-zero node capacity.</li>
+          <li>Validation pods request both <code>nvidia.com/gpu</code> and <code>rdma/&lt;rdma-resource-name&gt;</code>.</li>
+          <li><code>/dev/infiniband</code> and <code>ibv_devices</code> work inside the validation pods.</li>
+          <li><code>ib_write_bw</code> passes between pods before NCCL testing starts.</li>
+          <li>NCCL validation job completes with all-reduce correctness passing.</li>
+          <li>NCCL logs show IB data-path evidence such as <code>Using network IB</code> and <code>via NET/IB/.../GDRDMA</code>.</li>
+        </ol>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
