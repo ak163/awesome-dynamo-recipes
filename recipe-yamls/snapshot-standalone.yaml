@@ -1,0 +1,61 @@
+# snapshot-standalone.yaml
+#
+# Standalone Dynamo Snapshot manifest — drop this onto any existing aggregated
+# or disaggregated deployment to enable fast cold-start. No other Dynamo
+# components need to change.
+#
+# What Snapshot does:
+#   A pre-warmed worker checkpoint (GPU state via cuda-checkpoint, CPU process
+#   state via CRIU, KV cache stripped before checkpointing) is stored via the
+#   GPU Memory Service. On scale-out or node replacement the new replica restores
+#   from this checkpoint instead of doing a full cold load.
+#
+# Cold-start comparison (published Dynamo results, 120B model):
+#   Without Snapshot:  ~5–8 min  (model load + CUDA graph capture + NCCL init)
+#   With Snapshot:     <5 s      (checkpoint restore via GPU Memory Service)
+#   Improvement:       ~60–100x
+#
+# Prerequisites:
+#   - GPU Memory Service (GMS) enabled in the Dynamo Operator install
+#   - Driver that includes the cuda-checkpoint fix (check Dynamo release notes
+#     for the current minimum — do not hardcode a driver version)
+#   - Sufficient NVMe / GPUDirect Storage IOPS for fast restore
+#     (NVMe-striped GPUDirect Storage is what achieves the <5 s result above)
+#
+# Verify exact field names for your installed Operator version:
+#   kubectl explain dynamographdeployment.spec.services
+
+apiVersion: nvidia.com/v1alpha1
+kind: DynamoGraphDeployment
+metadata:
+  name: dynamo-snapshot-standalone
+  namespace: dynamo-recipe
+spec:
+  services:
+
+    Frontend:
+      dynamoNamespace: dynamo-snapshot
+      componentType: frontend
+      replicas: 1
+
+    VllmWorker:
+      dynamoNamespace: dynamo-snapshot
+      componentType: worker
+      replicas: 1
+      resources:
+        requests:
+          nvidia.com/gpu: "1"      # adjust to your worker GPU count
+        limits:
+          nvidia.com/gpu: "1"
+      workerArgs:
+        model: REPLACE_ME          # e.g. Qwen/Qwen3-32B
+        backend: vllm              # vllm | sglang | tensorrtllm
+      extraPodSpec:
+        snapshot:
+          enabled: true
+          # Excludes KV cache from the checkpoint.
+          # This is the critical size lever:
+          #   B200 worker with KV cache included:  ~192 GiB checkpoint
+          #   B200 worker with KV cache excluded:  ~6 GiB checkpoint
+          # Smaller checkpoint = faster restore = faster cold start.
+          excludeKvCache: true

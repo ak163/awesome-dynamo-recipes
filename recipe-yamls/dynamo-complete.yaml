@@ -1,0 +1,125 @@
+# dynamo-complete.yaml
+#
+# Single consolidated manifest — disaggregated prefill/decode + KV-aware routing
+# + Grove gang scheduling + Dynamo Snapshot cold-start, all stitched together.
+#
+# Prerequisites on the cluster:
+#   - Dynamo Operator installed (CRD: DynamoGraphDeployment)
+#   - Grove operator + KAI-Scheduler installed
+#   - GPU Memory Service (GMS) enabled in the Dynamo Operator install
+#   - NATS + etcd running (for KV-cache event coordination / KV-aware routing)
+#       kubectl apply -f deploy/manifests/nats.yaml   (from the dynamo repo)
+#       OR install via the Dynamo Platform Helm chart
+#
+# Before applying, check your installed CRD field names with:
+#   kubectl explain dynamographdeployment.spec.services
+#
+# Swap in your real values for every REPLACE_ME before applying.
+#
+# Apply:
+#   kubectl create namespace dynamo-recipe
+#   kubectl apply -f dynamo-complete.yaml
+
+apiVersion: nvidia.com/v1alpha1
+kind: DynamoGraphDeployment
+metadata:
+  name: dynamo-complete
+  namespace: dynamo-recipe
+  annotations:
+    # Grove: atomically co-schedule prefill + decode pods across nodes.
+    # Eliminates partial-placement deadlocks on multi-node configs.
+    nvidia.com/enable-grove: "true"
+    # Set to "enabled" ONLY if workers span multiple NVLink nodes.
+    # Leave "disabled" for single-node or non-NVLink multi-node deployments.
+    grove.io/auto-mnnvl: "disabled"
+
+spec:
+  services:
+
+    # ── Frontend ──────────────────────────────────────────────────────────────
+    # OpenAI-compatible API gateway. Receives client requests and forwards to
+    # the KV-aware Router.
+    Frontend:
+      dynamoNamespace: dynamo-complete
+      componentType: frontend
+      replicas: 1
+      resources:
+        requests:
+          cpu: "4"
+          memory: "8Gi"
+        limits:
+          cpu: "4"
+          memory: "8Gi"
+
+    # ── KV-aware Router ───────────────────────────────────────────────────────
+    # Routes each request to the worker with the highest KV cache overlap for
+    # that request's prefix. Avoids redundant prefill recompute → ~2x faster TTFT
+    # on cache-heavy workloads (multi-turn, RAG, shared system prompts).
+    # Requires NATS for prefix-cache event coordination (see prerequisites above).
+    Router:
+      dynamoNamespace: dynamo-complete
+      componentType: router
+      replicas: 1
+      resources:
+        requests:
+          cpu: "2"
+          memory: "4Gi"
+        limits:
+          cpu: "2"
+          memory: "4Gi"
+
+    # ── Prefill Worker Pool ───────────────────────────────────────────────────
+    # Handles the compute-heavy prefill phase only.
+    # Disaggregated from decode so each pool can scale independently:
+    #   - Prefill is compute-bound → scale on prompt throughput
+    #   - Decode is memory-bandwidth-bound → scale on concurrent users
+    # KV cache is transferred to the decode pool via NIXL after prefill.
+    #
+    # Grove annotation: podCliqueName groups prefill + decode pods into one gang
+    # so they are scheduled atomically (never partially placed).
+    VllmPrefillWorker:
+      dynamoNamespace: dynamo-complete
+      componentType: prefill-worker
+      replicas: 1                          # adjust per workload
+      resources:
+        requests:
+          nvidia.com/gpu: "8"              # one 8-GPU node per prefill replica
+        limits:
+          nvidia.com/gpu: "8"
+      extraPodSpec:
+        podCliqueName: prefill-decode-pair # Grove gang scheduling group
+      workerArgs:
+        model: REPLACE_ME                  # e.g. Qwen/Qwen3-32B
+        backend: vllm                      # vllm | sglang | tensorrtllm
+        role: prefill
+
+    # ── Decode Worker Pool ────────────────────────────────────────────────────
+    # Handles the memory-bandwidth-heavy decode (token generation) phase.
+    # Receives KV cache from the prefill pool over NIXL/NVLink.
+    #
+    # Snapshot: on scale-out or node replacement, instead of cold-loading the
+    # model (full weight load + CUDA graph capture + NCCL init — several minutes),
+    # the worker restores a pre-warmed checkpoint via the GPU Memory Service.
+    # Cold-start drops from minutes to single-digit seconds.
+    #
+    # excludeKvCache: true — strips the KV cache from the checkpoint before
+    # saving. This is the main size lever: a B200 worker checkpoint goes from
+    # ~192 GiB to ~6 GiB with the cache excluded.
+    VllmDecodeWorker:
+      dynamoNamespace: dynamo-complete
+      componentType: decode-worker
+      replicas: 1                          # adjust per workload
+      resources:
+        requests:
+          nvidia.com/gpu: "8"
+        limits:
+          nvidia.com/gpu: "8"
+      extraPodSpec:
+        podCliqueName: prefill-decode-pair # same Grove gang as prefill above
+        snapshot:
+          enabled: true
+          excludeKvCache: true
+      workerArgs:
+        model: REPLACE_ME                  # same model as prefill above
+        backend: vllm
+        role: decode
